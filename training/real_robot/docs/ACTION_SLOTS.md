@@ -129,3 +129,25 @@ or `manip_only` when only the manipulation stream is requested.
 
 The implementation is split between the sidecar readers, the dataset/collator,
 and the masked action-loss path under `training/src/uniwam`.
+
+## Action loss normalization across streams
+
+For joint navigation and manipulation training, you can replace the sum
+of the two per-stream mean action losses with a single mean over all
+valid action slots in both streams.
+
+Keep both action loss weights at `1.0`. Compute the diffusion-weighted
+squared prediction error for each valid action slot, sum these errors
+across both streams, and divide by the total number of valid action
+slots across all samples, time steps, and devices in the batch. A slot
+is one action dimension at one time step in one sample. Apply the
+training masks to exclude padding, missing labels, and any action
+prefix steps that are excluded from supervision. Use the same mask
+for the error sum and the slot count.
+
+This gives each valid slot the same normalization factor. Each stream's
+share of the action loss then depends on how many valid slots it
+contributes to the batch. In our RoboCasa365 experiments, this
+normalization substantially improved manipulation performance, making
+it an option for users who want to prioritize manipulation in their
+own training runs.
